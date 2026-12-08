@@ -47,6 +47,14 @@
     #precedenti small { color: #6b4a33; display: block; }
     .registrato { margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: #e8f3df; color: #2f5a1f; font-weight: 700; }
     button.piccolo { display: inline-block; width: auto; margin: 6px 0 0; padding: 6px 14px; font-size: .8rem; background: transparent; color: #2f5a1f; border: 1px solid #2f5a1f; }
+    .admin-link { background: transparent; color: #a58a73; font-size: .72rem; font-weight: 400; width: auto; display: inline-block; margin: 14px auto 0; padding: 4px 10px; }
+    .admin { margin-top: 10px; background: #fff; border-radius: 20px; padding: 14px 16px; text-align: left; }
+    .admin h2 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #6b4a33; margin: 10px 0 6px; }
+    .admin input[type=password], .admin textarea { width: 100%; font-size: 1rem; padding: 10px 14px; border-radius: 14px; border: 2px solid #5c3a24; font-family: inherit; margin-top: 8px; }
+    .scelta { display: block; padding: 6px 0; font-size: 1.05rem; }
+    .scelta input { width: 20px; height: 20px; vertical-align: middle; margin-right: 8px; }
+    .aiuto { font-size: .85rem; color: #6b4a33; margin-top: 8px; }
+    button.piccolo2 { display: inline-block; width: auto; margin: 10px 8px 0 0; padding: 6px 14px; font-size: .8rem; background: transparent; color: #5c3a24; border: 1px solid #5c3a24; font-weight: 400; }
     #nomeDisp {
       display: block; width: 100%; margin-top: 12px; font-size: 1rem; padding: 12px 16px;
       border-radius: 999px; border: 2px solid #5c3a24; text-align: center; font-family: inherit;
@@ -81,6 +89,36 @@
     <button class="secondario" id="btnRegistra">Registra questo telefono</button>
 
     <p id="stato"></p>
+
+    <button type="button" id="btnAdmin" class="admin-link">Admin</button>
+
+    <section id="admin" class="admin nascosto">
+      <div id="adminPin" class="nascosto">
+        <h2>Entra come admin</h2>
+        <input type="password" inputmode="numeric" id="pinInserito" placeholder="PIN" autocomplete="off">
+        <button type="button" class="principale" id="btnSblocca">Sblocca</button>
+      </div>
+
+      <div id="adminSetup" class="nascosto">
+        <h2>Prima configurazione</h2>
+        <p class="aiuto">Scegli un PIN e incolla la chiave di GitHub. Restano solo su questo dispositivo.</p>
+        <input type="password" inputmode="numeric" id="pinNuovo" placeholder="Scegli un PIN (almeno 4 numeri)" autocomplete="off">
+        <input type="password" id="chiaveGitHub" placeholder="Chiave GitHub (comincia con github_pat_)" autocomplete="off">
+        <button type="button" class="principale" id="btnSalvaAdmin">Salva</button>
+      </div>
+
+      <div id="adminPannello" class="nascosto">
+        <h2>A chi vuoi inviare?</h2>
+        <label class="scelta"><input type="checkbox" id="destTutti" checked> Tutti</label>
+        <div id="destElenco"></div>
+        <h2>Messaggio</h2>
+        <textarea id="testoOrdine" rows="3" maxlength="120">Pasquale vuole un caffè!</textarea>
+        <button type="button" class="principale" id="btnInvia">Invia ordine</button>
+        <button type="button" class="piccolo2" id="btnEsci">Blocca</button>
+        <button type="button" class="piccolo2" id="btnReset">Cambia PIN o chiave</button>
+      </div>
+      <p id="statoAdmin" class="aiuto"></p>
+    </section>
     <textarea id="tokenBox" class="nascosto" rows="5" readonly onclick="this.select()"></textarea>
   </main>
 
@@ -264,6 +302,152 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) mostraOrdini(); });
     window.addEventListener("focus", mostraOrdini);
     try { new BroadcastChannel("coffeebreak").onmessage = mostraOrdini; } catch (e) {}
+
+    // 7) Pannello admin: PIN sul dispositivo + invio tramite GitHub
+    // Elenco dei dispositivi tra cui scegliere (i nomi usati in "Registra questo telefono")
+    var DISPOSITIVI = ["tablet-pasquale", "fold-pasquale", "sal", "rosy"];
+    var REPO = "CentrodiControllo/CoffeeBreak";
+    var chiaveInMemoria = null;
+
+    function elemento(id) { return document.getElementById(id); }
+    function dicoAdmin(t) { elemento("statoAdmin").textContent = t; }
+    function mostraAdmin(quale) {
+      ["adminPin", "adminSetup", "adminPannello"].forEach(function (id) {
+        elemento(id).classList.toggle("nascosto", id !== quale);
+      });
+      elemento("admin").classList.toggle("nascosto", !quale);
+      dicoAdmin("");
+    }
+
+    function inB64(buf) { var t = ""; new Uint8Array(buf).forEach(function (b) { t += String.fromCharCode(b); }); return btoa(t); }
+    function daB64(t) { var x = atob(t), a = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) a[i] = x.charCodeAt(i); return a; }
+    function chiaveDaPin(pin, sale) {
+      return crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sale, iterations: 250000, hash: "SHA-256" },
+          base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      });
+    }
+    function cifra(pin, testo) {
+      var sale = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      return chiaveDaPin(pin, sale).then(function (k) {
+        return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, new TextEncoder().encode(testo));
+      }).then(function (ct) { return { sale: inB64(sale), iv: inB64(iv), ct: inB64(ct) }; });
+    }
+    function decifra(pin, d) {
+      return chiaveDaPin(pin, daB64(d.sale)).then(function (k) {
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: daB64(d.iv) }, k, daB64(d.ct));
+      }).then(function (b) { return new TextDecoder().decode(b); });
+    }
+    function leggiCifrato() {
+      try { return JSON.parse(localStorage.getItem("adminCifrato")); } catch (e) { return null; }
+    }
+
+    // la lista dei destinatari: "Tutti" oppure uno o piu' nomi
+    function costruisciElenco() {
+      var box = elemento("destElenco");
+      box.textContent = "";
+      DISPOSITIVI.forEach(function (nome) {
+        var l = document.createElement("label");
+        l.className = "scelta";
+        var c = document.createElement("input");
+        c.type = "checkbox"; c.value = nome; c.disabled = true;
+        l.appendChild(c);
+        l.appendChild(document.createTextNode(nome));
+        box.appendChild(l);
+      });
+    }
+    elemento("destTutti").addEventListener("change", function () {
+      var tutti = elemento("destTutti").checked;
+      elemento("destElenco").querySelectorAll("input").forEach(function (c) {
+        c.disabled = tutti;
+        if (tutti) c.checked = false;
+      });
+    });
+    costruisciElenco();
+
+    elemento("btnAdmin").addEventListener("click", function () {
+      if (!("crypto" in window) || !crypto.subtle) { dici("Questo browser non supporta il pannello admin."); return; }
+      if (chiaveInMemoria) mostraAdmin("adminPannello");
+      else if (leggiCifrato()) mostraAdmin("adminPin");
+      else mostraAdmin("adminSetup");
+    });
+
+    elemento("btnSalvaAdmin").addEventListener("click", function () {
+      var pin = elemento("pinNuovo").value.trim();
+      var chiave = elemento("chiaveGitHub").value.trim();
+      if (pin.length < 4) { dicoAdmin("Il PIN deve avere almeno 4 caratteri."); return; }
+      if (chiave.length < 20) { dicoAdmin("Incolla la chiave di GitHub completa."); return; }
+      dicoAdmin("Salvo...");
+      cifra(pin, chiave).then(function (d) {
+        localStorage.setItem("adminCifrato", JSON.stringify(d));
+        chiaveInMemoria = chiave;
+        elemento("pinNuovo").value = ""; elemento("chiaveGitHub").value = "";
+        mostraAdmin("adminPannello");
+        dicoAdmin("Fatto. Da ora entri con il PIN.");
+      }).catch(function (e) { dicoAdmin("Errore: " + e.message); });
+    });
+
+    var tentativiPin = 0;
+    elemento("btnSblocca").addEventListener("click", function () {
+      if (tentativiPin >= 5) { dicoAdmin("Troppi tentativi. Chiudi e riapri l'app."); return; }
+      var pin = elemento("pinInserito").value.trim();
+      var d = leggiCifrato();
+      if (!d) { mostraAdmin("adminSetup"); return; }
+      dicoAdmin("Controllo...");
+      decifra(pin, d).then(function (chiave) {
+        chiaveInMemoria = chiave; tentativiPin = 0;
+        elemento("pinInserito").value = "";
+        mostraAdmin("adminPannello");
+      }).catch(function () {
+        tentativiPin++;
+        dicoAdmin("PIN sbagliato.");
+      });
+    });
+
+    elemento("btnEsci").addEventListener("click", function () {
+      chiaveInMemoria = null; mostraAdmin(null);
+    });
+    elemento("btnReset").addEventListener("click", function () {
+      try { localStorage.removeItem("adminCifrato"); } catch (e) {}
+      chiaveInMemoria = null; mostraAdmin("adminSetup");
+    });
+
+    elemento("btnInvia").addEventListener("click", function () {
+      var testo = elemento("testoOrdine").value.trim();
+      if (!testo) { dicoAdmin("Scrivi il messaggio."); return; }
+      var dest;
+      if (elemento("destTutti").checked) {
+        dest = "tutti";
+      } else {
+        var scelti = [];
+        elemento("destElenco").querySelectorAll("input:checked").forEach(function (c) { scelti.push(c.value); });
+        if (!scelti.length) { dicoAdmin("Scegli almeno una persona, oppure Tutti."); return; }
+        dest = scelti.join(",");
+      }
+      if (!chiaveInMemoria) { mostraAdmin("adminPin"); return; }
+      elemento("btnInvia").disabled = true;
+      dicoAdmin("Invio in corso...");
+      fetch("https://api.github.com/repos/" + REPO + "/actions/workflows/manda-notifica.yml/dispatches", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + chiaveInMemoria,
+          "Accept": "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ ref: "main", inputs: { messaggio: testo, destinatario: dest } })
+      }).then(function (r) {
+        if (r.status === 204) {
+          dicoAdmin("Inviato a " + dest + ". La notifica arriva tra 20-40 secondi.");
+        } else if (r.status === 401 || r.status === 403 || r.status === 404) {
+          dicoAdmin("GitHub non accetta la chiave (errore " + r.status + "). Usa 'Cambia PIN o chiave'.");
+        } else {
+          dicoAdmin("Invio non riuscito (errore " + r.status + ").");
+        }
+      }).catch(function () {
+        dicoAdmin("Non riesco a collegarmi a GitHub. Controlla la rete.");
+      }).then(function () { elemento("btnInvia").disabled = false; });
+    });
 
     aggiornaTasti();
   </script>
