@@ -2,8 +2,10 @@
 // E' il pezzo che resta attivo in background: tiene l'app disponibile
 // e (piu' avanti) riceve le notifiche anche quando l'app e' chiusa.
 
-const CACHE = "coffeebreak-v4";
-const FILE = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+importScripts("ordini.js");
+
+const CACHE = "coffeebreak-v5";
+const FILE = ["./", "index.html", "manifest.json", "ordini.js", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILE)));
@@ -42,14 +44,21 @@ self.addEventListener("push", (e) => {
     dati = grezzo.data || grezzo.notification || grezzo;
   } catch (err) { dati = { body: e.data && e.data.text() }; }
   const titolo = dati.title || "CoffeeBreak";
+  const testo = dati.body || "Qualcuno vuole un caffe'!";
   e.waitUntil(
-    self.registration.showNotification(titolo, {
-      body: dati.body || "Qualcuno vuole un caffe'!",
-      icon: "icons/icon-192.png",
-      badge: "icons/icon-192.png",
-      tag: "caffe",
-      renotify: true,
-    })
+    Promise.all([
+      self.registration.showNotification(titolo, {
+        body: testo,
+        icon: "icons/icon-192.png",
+        badge: "icons/icon-192.png",
+        tag: "caffe",
+        renotify: true,
+      }),
+      // salva l'ordine e avvisa la pagina, se e' aperta, di aggiornarsi
+      Ordini.aggiungi(testo, titolo).then(() => {
+        try { new BroadcastChannel("coffeebreak").postMessage("nuovo"); } catch (err) {}
+      }).catch(() => {}),
+    ])
   );
 });
 

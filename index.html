@@ -38,6 +38,13 @@
     button:disabled { opacity: .45; cursor: default; }
     #stato { margin-top: 18px; font-size: .92rem; color: #6b4a33; min-height: 2.6em; }
     .nascosto { display: none; }
+    .ordini { background: #fff; border-radius: 20px; padding: 14px 16px; margin-bottom: 8px; text-align: left; }
+    .ordini h2 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #6b4a33; margin-bottom: 6px; }
+    .ultimo { font-size: 1.35rem; font-weight: 800; line-height: 1.25; }
+    .quando { font-size: .82rem; color: #6b4a33; margin-top: 2px; }
+    #precedenti { margin-top: 10px; border-top: 1px solid #e5c9a3; }
+    #precedenti div { font-size: .9rem; padding: 6px 0; border-bottom: 1px solid #f1e3cf; }
+    #precedenti small { color: #6b4a33; display: block; }
     #nomeDisp {
       display: block; width: 100%; margin-top: 12px; font-size: 1rem; padding: 12px 16px;
       border-radius: 999px; border: 2px solid #5c3a24; text-align: center; font-family: inherit;
@@ -54,6 +61,13 @@
     <h1>CoffeeBreak</h1>
     <p class="sotto">Un'app per scherzo: una notifica per dire che vuoi un caffè.</p>
 
+    <section class="ordini">
+      <h2>Ultimo ordine</h2>
+      <div id="ultimo" class="ultimo">Nessun ordine ancora.</div>
+      <div id="ultimoQuando" class="quando"></div>
+      <div id="precedenti"></div>
+    </section>
+
     <button class="secondario nascosto" id="btnInstalla">Installa l'app</button>
     <button class="secondario" id="btnNotifiche">Attiva le notifiche</button>
     <button class="principale" id="btnProva">Prova la notifica su questo telefono</button>
@@ -64,6 +78,7 @@
     <textarea id="tokenBox" class="nascosto" rows="5" readonly onclick="this.select()"></textarea>
   </main>
 
+  <script src="ordini.js"></script>
   <script>
     var stato = document.getElementById("stato");
     var btnInstalla = document.getElementById("btnInstalla");
@@ -139,6 +154,7 @@
         badge: "icons/icon-192.png",
         tag: "caffe"
       });
+      Ordini.aggiungi("Pasquale vuole un caffè!", "CoffeeBreak").then(mostraOrdini);
       dici("Notifica inviata a questo telefono.");
     });
 
@@ -183,6 +199,41 @@
           dici("Errore: " + e.message);
         });
     });
+
+    // 6) Gli ordini ricevuti: l'ultimo in evidenza, poi quelli precedenti
+    function formatta(ms) {
+      var d = new Date(ms);
+      var ora = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+      if (d.toDateString() === new Date().toDateString()) return "oggi alle " + ora;
+      return d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + " alle " + ora;
+    }
+    function mostraOrdini() {
+      Ordini.leggi(6).then(function (lista) {
+        var ultimo = document.getElementById("ultimo");
+        var quando = document.getElementById("ultimoQuando");
+        var prec = document.getElementById("precedenti");
+        prec.textContent = "";
+        if (!lista.length) {
+          ultimo.textContent = "Nessun ordine ancora.";
+          quando.textContent = "";
+          return;
+        }
+        ultimo.textContent = lista[0].testo;
+        quando.textContent = formatta(lista[0].quando);
+        lista.slice(1).forEach(function (o) {
+          var riga = document.createElement("div");
+          riga.textContent = o.testo;
+          var piccolo = document.createElement("small");
+          piccolo.textContent = formatta(o.quando);
+          riga.appendChild(piccolo);
+          prec.appendChild(riga);
+        });
+      }).catch(function () {});
+    }
+    mostraOrdini();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) mostraOrdini(); });
+    window.addEventListener("focus", mostraOrdini);
+    try { new BroadcastChannel("coffeebreak").onmessage = mostraOrdini; } catch (e) {}
 
     aggiornaTasti();
   </script>
