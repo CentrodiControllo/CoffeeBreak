@@ -20,6 +20,7 @@ on:
           - tablet-pasquale
           - fold-pasquale
           - sal
+          - rosy
 
 permissions:
   contents: read
