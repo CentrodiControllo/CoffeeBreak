@@ -33,7 +33,7 @@ jobs:
           from google.oauth2 import service_account
           from google.auth.transport.requests import Request
 
-          chiave = json.loads(os.environ["CHIAVE_FIREBASE"])
+          chiave = json.loads(os.environ["CHIAVE_FIREBASE"], strict=False)
           cred = service_account.Credentials.from_service_account_info(
               chiave, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
           cred.refresh(Request())
