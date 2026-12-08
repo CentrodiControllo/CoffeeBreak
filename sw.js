@@ -4,7 +4,7 @@
 
 importScripts("ordini.js");
 
-const CACHE = "coffeebreak-v7";
+const CACHE = "coffeebreak-v8";
 const FILE = ["./", "index.html", "manifest.json", "ordini.js", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -45,6 +45,7 @@ self.addEventListener("push", (e) => {
   } catch (err) { dati = { body: e.data && e.data.text() }; }
   const titolo = dati.title || "CoffeeBreak";
   const testo = dati.body || "Qualcuno vuole un caffe'!";
+  const quando = Date.now();
   e.waitUntil(
     Promise.all([
       self.registration.showNotification(titolo, {
@@ -53,22 +54,32 @@ self.addEventListener("push", (e) => {
         badge: "icons/icon-192.png",
         tag: "caffe",
         renotify: true,
+        data: { testo: testo, quando: quando },
       }),
       // salva l'ordine e avvisa la pagina, se e' aperta, di aggiornarsi
-      Ordini.aggiungi(testo, titolo).then(() => {
+      Ordini.aggiungi(testo, titolo, quando).then(() => {
         try { new BroadcastChannel("coffeebreak").postMessage("nuovo"); } catch (err) {}
       }).catch(() => {}),
     ])
   );
 });
 
-// Tocco sulla notifica: apre l'app
+// Tocco sulla notifica: apre l'app e le passa il testo dell'ordine
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const d = e.notification.data || {};
   e.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
-      for (const c of lista) { if ("focus" in c) return c.focus(); }
-      return clients.openWindow("./");
+      for (const c of lista) {
+        if ("focus" in c) {
+          return c.focus().then((cl) => {
+            if (d.testo) (cl || c).postMessage({ tipo: "ordine", testo: d.testo, quando: d.quando });
+          });
+        }
+      }
+      let url = "./";
+      if (d.testo) url += "?ordine=" + encodeURIComponent(d.testo) + "&q=" + d.quando;
+      return clients.openWindow(url);
     })
   );
 });

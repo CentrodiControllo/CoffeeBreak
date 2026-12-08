@@ -298,6 +298,22 @@
         });
       }).catch(function () {});
     }
+    // Se l'app e' stata aperta toccando la notifica, il testo arriva nell'indirizzo
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var o = q.get("ordine");
+      if (o) {
+        Ordini.aggiungi(o, "CoffeeBreak", Number(q.get("q")) || Date.now()).then(mostraOrdini).catch(function () {});
+        try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      }
+    })();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", function (ev) {
+        if (ev.data && ev.data.tipo === "ordine") {
+          Ordini.aggiungi(ev.data.testo, "CoffeeBreak", ev.data.quando).then(mostraOrdini).catch(function () {});
+        }
+      });
+    }
     mostraOrdini();
     document.addEventListener("visibilitychange", function () { if (!document.hidden) mostraOrdini(); });
     window.addEventListener("focus", mostraOrdini);

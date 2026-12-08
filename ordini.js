@@ -24,21 +24,24 @@ var Ordini = (function () {
     });
   }
 
-  // Salva un ordine nuovo e tiene solo gli ultimi MASSIMO
-  function aggiungi(testo, titolo) {
+  // Salva un ordine nuovo (se quell'orario non c'e' gia') e tiene solo gli ultimi MASSIMO
+  function aggiungi(testo, titolo, quando) {
+    quando = quando || Date.now();
     return apri().then(function (db) {
-      return new Promise(function (ok, no) {
-        var tx = db.transaction(NOME_STORE, "readwrite");
-        var store = tx.objectStore(NOME_STORE);
-        store.add({ testo: testo, titolo: titolo || "CoffeeBreak", quando: Date.now() });
-        tx.oncomplete = function () { ok(); };
-        tx.onerror = function () { no(tx.error); };
-      }).then(function () { return tutti(db); }).then(function (lista) {
-        if (lista.length <= MASSIMO) return;
-        lista.sort(function (a, b) { return a.id - b.id; });
-        var daTogliere = lista.slice(0, lista.length - MASSIMO);
-        var tx2 = db.transaction(NOME_STORE, "readwrite");
-        daTogliere.forEach(function (o) { tx2.objectStore(NOME_STORE).delete(o.id); });
+      return tutti(db).then(function (lista) {
+        if (lista.some(function (o) { return o.quando === quando; })) return; // gia' salvato
+        return new Promise(function (ok, no) {
+          var tx = db.transaction(NOME_STORE, "readwrite");
+          tx.objectStore(NOME_STORE).add({ testo: testo, titolo: titolo || "CoffeeBreak", quando: quando });
+          tx.oncomplete = function () { ok(); };
+          tx.onerror = function () { no(tx.error); };
+        }).then(function () { return tutti(db); }).then(function (nuova) {
+          if (nuova.length <= MASSIMO) return;
+          nuova.sort(function (a, b) { return a.id - b.id; });
+          var daTogliere = nuova.slice(0, nuova.length - MASSIMO);
+          var tx2 = db.transaction(NOME_STORE, "readwrite");
+          daTogliere.forEach(function (o) { tx2.objectStore(NOME_STORE).delete(o.id); });
+        });
       });
     });
   }
