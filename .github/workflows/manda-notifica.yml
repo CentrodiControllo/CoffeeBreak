@@ -19,6 +19,7 @@ on:
           - tutti
           - tablet-pasquale
           - fold-pasquale
+          - sal
 
 permissions:
   contents: read
