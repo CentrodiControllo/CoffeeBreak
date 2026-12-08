@@ -45,6 +45,8 @@
     #precedenti { margin-top: 10px; border-top: 1px solid #e5c9a3; }
     #precedenti div { font-size: .9rem; padding: 6px 0; border-bottom: 1px solid #f1e3cf; }
     #precedenti small { color: #6b4a33; display: block; }
+    .registrato { margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: #e8f3df; color: #2f5a1f; font-weight: 700; }
+    button.piccolo { display: inline-block; width: auto; margin: 6px 0 0; padding: 6px 14px; font-size: .8rem; background: transparent; color: #2f5a1f; border: 1px solid #2f5a1f; }
     #nomeDisp {
       display: block; width: 100%; margin-top: 12px; font-size: 1rem; padding: 12px 16px;
       border-radius: 999px; border: 2px solid #5c3a24; text-align: center; font-family: inherit;
@@ -71,6 +73,10 @@
     <button class="secondario nascosto" id="btnInstalla">Installa l'app</button>
     <button class="secondario" id="btnNotifiche">Attiva le notifiche</button>
     <button class="principale" id="btnProva">Prova la notifica su questo telefono</button>
+    <div id="registrato" class="registrato nascosto">
+      <span id="registratoTesto"></span>
+      <button type="button" id="btnRifai" class="piccolo">Registra di nuovo</button>
+    </div>
     <input type="text" id="nomeDisp" maxlength="20" placeholder="Nome di questo dispositivo (es. tablet)" autocomplete="off">
     <button class="secondario" id="btnRegistra">Registra questo telefono</button>
 
@@ -174,6 +180,28 @@
     var nomeDisp = document.getElementById("nomeDisp");
     try { nomeDisp.value = localStorage.getItem("nomeDisp") || ""; } catch (e) {}
 
+    // Se questo dispositivo e' gia' registrato, lo dice e nasconde nome e tasto
+    function aggiornaRegistrazione() {
+      var nome = "";
+      try { nome = localStorage.getItem("registratoCome") || ""; } catch (e) {}
+      var box = document.getElementById("registrato");
+      if (nome && ("Notification" in window) && Notification.permission === "granted") {
+        document.getElementById("registratoTesto").textContent = "Registrato come: " + nome;
+        box.classList.remove("nascosto");
+        nomeDisp.classList.add("nascosto");
+        btnRegistra.classList.add("nascosto");
+      } else {
+        box.classList.add("nascosto");
+        nomeDisp.classList.remove("nascosto");
+        btnRegistra.classList.remove("nascosto");
+      }
+    }
+    document.getElementById("btnRifai").addEventListener("click", function () {
+      try { localStorage.removeItem("registratoCome"); } catch (e) {}
+      aggiornaRegistrazione();
+    });
+    aggiornaRegistrazione();
+
     btnRegistra.addEventListener("click", function () {
       if (Notification.permission !== "granted") {
         dici("Prima premi \"Attiva le notifiche\".");
@@ -192,6 +220,8 @@
         .then(function (token) {
           if (!token) { dici("Nessun indirizzo ottenuto. Riprova."); return; }
           tokenBox.value = nome + "=" + token;
+          try { localStorage.setItem("registratoCome", nome); } catch (e) {}
+          aggiornaRegistrazione();
           tokenBox.classList.remove("nascosto");
           dici("Fatto! Tocca il riquadro qui sotto e copia tutto il testo.");
         })

@@ -4,7 +4,7 @@
 
 importScripts("ordini.js");
 
-const CACHE = "coffeebreak-v5";
+const CACHE = "coffeebreak-v6";
 const FILE = ["./", "index.html", "manifest.json", "ordini.js", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
