@@ -10,6 +10,10 @@ on:
         description: "Testo della notifica"
         required: true
         default: "Pasquale vuole un caffè!"
+      destinatario:
+        description: "A chi? Scrivi tutti, oppure uno o più nomi separati da virgola (es. tablet,marco)"
+        required: true
+        default: "tutti"
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ jobs:
           CHIAVE_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TOKEN_TELEFONI: ${{ secrets.FCM_TOKEN }}
           MESSAGGIO: ${{ inputs.messaggio }}
+          DESTINATARIO: ${{ inputs.destinatario }}
         run: |
           python - <<'PY'
           import json, os, sys
@@ -39,13 +44,34 @@ jobs:
           cred.refresh(Request())
           url = "https://fcm.googleapis.com/v1/projects/%s/messages:send" % chiave["project_id"]
 
-          # un indirizzo (token) per riga
-          token_lista = [t.strip() for t in os.environ["TOKEN_TELEFONI"].splitlines() if t.strip()]
-          if not token_lista:
+          # una riga per dispositivo, nel formato  nome=token  (senza nome vale "senza-nome")
+          dispositivi = []
+          for riga in os.environ["TOKEN_TELEFONI"].splitlines():
+              riga = riga.strip()
+              if not riga:
+                  continue
+              if "=" in riga:
+                  nome, t = riga.split("=", 1)
+              else:
+                  nome, t = "senza-nome", riga
+              dispositivi.append((nome.strip().lower(), t.strip()))
+          if not dispositivi:
               print("ERRORE: il segreto FCM_TOKEN e' vuoto, nessun telefono a cui spedire.")
               sys.exit(1)
+
+          voluti = [x.strip().lower() for x in os.environ["DESTINATARIO"].split(",") if x.strip()]
+          if not voluti or "tutti" in voluti:
+              scelti = dispositivi
+          else:
+              scelti = [d for d in dispositivi if d[0] in voluti]
+              mancanti = [v for v in voluti if v not in [d[0] for d in dispositivi]]
+              if mancanti:
+                  print("Nomi non trovati:", ", ".join(mancanti))
+                  print("Nomi disponibili:", ", ".join(sorted(set(d[0] for d in dispositivi))))
+              if not scelti:
+                  sys.exit(1)
           errori = 0
-          for t in token_lista:
+          for nome, t in scelti:
               corpo = {"message": {
                   "token": t,
                   "data": {"title": "CoffeeBreak", "body": os.environ["MESSAGGIO"]},
@@ -53,7 +79,7 @@ jobs:
               }}
               r = requests.post(url, json=corpo,
                                 headers={"Authorization": "Bearer " + cred.token}, timeout=30)
-              print("Telefono ...%s -> %s" % (t[-6:], r.status_code))
+              print("%s -> %s" % (nome, r.status_code))
               if r.status_code != 200:
                   errori += 1
                   print(r.text)

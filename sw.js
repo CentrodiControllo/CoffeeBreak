@@ -2,7 +2,7 @@
 // E' il pezzo che resta attivo in background: tiene l'app disponibile
 // e (piu' avanti) riceve le notifiche anche quando l'app e' chiusa.
 
-const CACHE = "coffeebreak-v3";
+const CACHE = "coffeebreak-v4";
 const FILE = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
