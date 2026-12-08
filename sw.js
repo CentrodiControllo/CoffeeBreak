@@ -1,0 +1,60 @@
+// CoffeeBreak - service worker
+// E' il pezzo che resta attivo in background: tiene l'app disponibile
+// e (piu' avanti) riceve le notifiche anche quando l'app e' chiusa.
+
+const CACHE = "coffeebreak-v1";
+const FILE = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILE)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((chiavi) =>
+      Promise.all(chiavi.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+// Prima la rete, se manca la rete usa la copia salvata
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => {
+        const copia = r.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copia));
+        return r;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});
+
+// Arriva una notifica dal servizio (la useremo nella tappa 3)
+self.addEventListener("push", (e) => {
+  let dati = {};
+  try { dati = e.data ? e.data.json() : {}; } catch (err) { dati = { body: e.data && e.data.text() }; }
+  const titolo = dati.title || "CoffeeBreak";
+  e.waitUntil(
+    self.registration.showNotification(titolo, {
+      body: dati.body || "Qualcuno vuole un caffe'!",
+      icon: "icons/icon-192.png",
+      badge: "icons/icon-192.png",
+      tag: "caffe",
+    })
+  );
+});
+
+// Tocco sulla notifica: apre l'app
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
+      for (const c of lista) { if ("focus" in c) return c.focus(); }
+      return clients.openWindow("./");
+    })
+  );
+});
