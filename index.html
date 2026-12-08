@@ -38,6 +38,10 @@
     button:disabled { opacity: .45; cursor: default; }
     #stato { margin-top: 18px; font-size: .92rem; color: #6b4a33; min-height: 2.6em; }
     .nascosto { display: none; }
+    #tokenBox {
+      width: 100%; margin-top: 10px; font-size: .7rem; padding: 8px;
+      border-radius: 12px; border: 1px solid #5c3a24; word-break: break-all;
+    }
   </style>
 </head>
 <body>
@@ -49,8 +53,10 @@
     <button class="secondario nascosto" id="btnInstalla">Installa l'app</button>
     <button class="secondario" id="btnNotifiche">Attiva le notifiche</button>
     <button class="principale" id="btnProva">Prova la notifica su questo telefono</button>
+    <button class="secondario" id="btnRegistra">Registra questo telefono</button>
 
     <p id="stato"></p>
+    <textarea id="tokenBox" class="nascosto" rows="5" readonly onclick="this.select()"></textarea>
   </main>
 
   <script>
@@ -131,7 +137,45 @@
       dici("Notifica inviata a questo telefono.");
     });
 
+    // 5) Registrazione del telefono su Firebase: si ottiene il "token"
+    // (l'indirizzo a cui spedire le notifiche). Questi dati sono pubblici.
+    var firebaseConfig = {
+      apiKey: "AIzaSyCkZOvFLYaUuZGrrZNVS35q23DA-swvZ3M",
+      authDomain: "coffee-break-abfd0.firebaseapp.com",
+      projectId: "coffee-break-abfd0",
+      storageBucket: "coffee-break-abfd0.firebasestorage.app",
+      messagingSenderId: "111635834827",
+      appId: "1:111635834827:web:4c0a209607b9114a6f784e"
+    };
+    var VAPID_KEY = "BJQO34YXqTDQWutsFEL2KOWgwR6avSM2QDdawL_LW-lT2OeIxap-7tr_vGTgThObwh0ahWXoT8sSbYrpmk1Qe7I";
+    var tokenBox = document.getElementById("tokenBox");
+    var btnRegistra = document.getElementById("btnRegistra");
+
+    btnRegistra.addEventListener("click", function () {
+      if (Notification.permission !== "granted") {
+        dici("Prima premi \"Attiva le notifiche\".");
+        return;
+      }
+      if (!registrazione) { dici("Un momento, l'app si sta preparando."); return; }
+      if (typeof firebase === "undefined") { dici("Non riesco a collegarmi a Firebase. Controlla la rete."); return; }
+      dici("Registrazione in corso...");
+      if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+      var messaging = firebase.messaging();
+      messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: registrazione })
+        .then(function (token) {
+          if (!token) { dici("Nessun indirizzo ottenuto. Riprova."); return; }
+          tokenBox.value = token;
+          tokenBox.classList.remove("nascosto");
+          dici("Fatto! Tocca il riquadro qui sotto e copia tutto il testo.");
+        })
+        .catch(function (e) {
+          dici("Errore: " + e.message);
+        });
+    });
+
     aggiornaTasti();
   </script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 </body>
 </html>
