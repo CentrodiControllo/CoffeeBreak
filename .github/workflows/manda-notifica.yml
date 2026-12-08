@@ -1,0 +1,58 @@
+# Spedisce la notifica "voglio un caffe" ai telefoni registrati.
+# Si avvia a mano da GitHub: Actions -> Manda notifica -> Run workflow.
+# Le chiavi segrete NON sono qui: stanno nei "secrets" del repository.
+name: Manda notifica
+
+on:
+  workflow_dispatch:
+    inputs:
+      messaggio:
+        description: "Testo della notifica"
+        required: true
+        default: "Pasquale vuole un caffè!"
+
+permissions:
+  contents: read
+
+jobs:
+  invia:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Installa gli strumenti
+        run: pip install google-auth requests
+
+      - name: Spedisci la notifica
+        env:
+          CHIAVE_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TOKEN_TELEFONI: ${{ secrets.FCM_TOKENS }}
+          MESSAGGIO: ${{ inputs.messaggio }}
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          import requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          chiave = json.loads(os.environ["CHIAVE_FIREBASE"])
+          cred = service_account.Credentials.from_service_account_info(
+              chiave, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+          cred.refresh(Request())
+          url = "https://fcm.googleapis.com/v1/projects/%s/messages:send" % chiave["project_id"]
+
+          # un indirizzo (token) per riga
+          token_lista = [t.strip() for t in os.environ["TOKEN_TELEFONI"].splitlines() if t.strip()]
+          errori = 0
+          for t in token_lista:
+              corpo = {"message": {
+                  "token": t,
+                  "data": {"title": "CoffeeBreak", "body": os.environ["MESSAGGIO"]},
+                  "webpush": {"headers": {"Urgency": "high", "TTL": "300"}},
+              }}
+              r = requests.post(url, json=corpo,
+                                headers={"Authorization": "Bearer " + cred.token}, timeout=30)
+              print("Telefono ...%s -> %s" % (t[-6:], r.status_code))
+              if r.status_code != 200:
+                  errori += 1
+                  print(r.text)
+          sys.exit(1 if errori else 0)
+          PY

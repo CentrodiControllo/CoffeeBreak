@@ -2,7 +2,7 @@
 // E' il pezzo che resta attivo in background: tiene l'app disponibile
 // e (piu' avanti) riceve le notifiche anche quando l'app e' chiusa.
 
-const CACHE = "coffeebreak-v2";
+const CACHE = "coffeebreak-v3";
 const FILE = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -36,7 +36,11 @@ self.addEventListener("fetch", (e) => {
 // Arriva una notifica dal servizio (la useremo nella tappa 3)
 self.addEventListener("push", (e) => {
   let dati = {};
-  try { dati = e.data ? e.data.json() : {}; } catch (err) { dati = { body: e.data && e.data.text() }; }
+  try {
+    const grezzo = e.data ? e.data.json() : {};
+    // Firebase mette il testo dentro "data" o "notification"
+    dati = grezzo.data || grezzo.notification || grezzo;
+  } catch (err) { dati = { body: e.data && e.data.text() }; }
   const titolo = dati.title || "CoffeeBreak";
   e.waitUntil(
     self.registration.showNotification(titolo, {
@@ -44,6 +48,7 @@ self.addEventListener("push", (e) => {
       icon: "icons/icon-192.png",
       badge: "icons/icon-192.png",
       tag: "caffe",
+      renotify: true,
     })
   );
 });
