@@ -11,9 +11,14 @@ on:
         required: true
         default: "Pasquale vuole un caffè!"
       destinatario:
-        description: "A chi? Scrivi tutti, oppure uno o più nomi separati da virgola (es. tablet,marco)"
+        description: "A chi mandare la notifica"
+        type: choice
         required: true
         default: "tutti"
+        options:
+          - tutti
+          - tablet-pasquale
+          - fold-pasquale
 
 permissions:
   contents: read
