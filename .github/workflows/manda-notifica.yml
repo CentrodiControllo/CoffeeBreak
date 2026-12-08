@@ -41,6 +41,9 @@ jobs:
 
           # un indirizzo (token) per riga
           token_lista = [t.strip() for t in os.environ["TOKEN_TELEFONI"].splitlines() if t.strip()]
+          if not token_lista:
+              print("ERRORE: il segreto FCM_TOKENS e' vuoto, nessun telefono a cui spedire.")
+              sys.exit(1)
           errori = 0
           for t in token_lista:
               corpo = {"message": {
