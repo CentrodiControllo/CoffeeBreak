@@ -55,6 +55,7 @@
     .scelta input { width: 20px; height: 20px; vertical-align: middle; margin-right: 8px; }
     .aiuto { font-size: .85rem; color: #6b4a33; margin-top: 8px; }
     button.piccolo2 { display: inline-block; width: auto; margin: 10px 8px 0 0; padding: 6px 14px; font-size: .8rem; background: transparent; color: #5c3a24; border: 1px solid #5c3a24; font-weight: 400; }
+    .versione { font-size: .7rem; color: #a58a73; margin-top: 10px; }
     #nomeDisp {
       display: block; width: 100%; margin-top: 12px; font-size: 1rem; padding: 12px 16px;
       border-radius: 999px; border: 2px solid #5c3a24; text-align: center; font-family: inherit;
@@ -89,6 +90,7 @@
     <button class="secondario" id="btnRegistra">Registra questo telefono</button>
 
     <p id="stato"></p>
+    <p id="versione" class="versione"></p>
 
     <button type="button" id="btnAdmin" class="admin-link">Admin</button>
 
@@ -464,6 +466,14 @@
         dicoAdmin("Non riesco a collegarmi a GitHub. Controlla la rete.");
       }).then(function () { elemento("btnInvia").disabled = false; });
     });
+
+    // Versione dell'app che sta girando (si legge dal nome della memoria del service worker)
+    if ("caches" in window) {
+      caches.keys().then(function (chiavi) {
+        var v = chiavi.filter(function (k) { return /^coffeebreak-v\d+$/.test(k); }).sort().pop();
+        document.getElementById("versione").textContent = v ? "Versione " + v.replace("coffeebreak-v", "") : "";
+      }).catch(function () {});
+    }
 
     aggiornaTasti();
   </script>
