@@ -4,7 +4,7 @@
 
 importScripts("ordini.js");
 
-const CACHE = "coffeebreak-v9";
+const CACHE = "coffeebreak-v10";
 const FILE = ["./", "index.html", "manifest.json", "ordini.js", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -52,8 +52,8 @@ self.addEventListener("push", (e) => {
         body: testo,
         icon: "icons/icon-192.png",
         badge: "icons/icon-192.png",
-        tag: "caffe",
-        renotify: true,
+        tag: "caffe-" + quando,
+        vibrate: [250, 120, 250],
         data: { testo: testo, quando: quando },
       }),
       // salva l'ordine e avvisa la pagina, se e' aperta, di aggiornarsi
